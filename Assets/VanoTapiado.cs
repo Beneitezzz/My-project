@@ -23,7 +23,7 @@ public class VanoTapiado : MonoBehaviour
                 return;
         }
 
-        if (ManejadorDinero.Instancia.Gastar(precio))
+        if (ManejadorDinero.Instancia != null && ManejadorDinero.Instancia.Gastar(precio))
         {
             Debug.Log($"Local anexado por ${precio}. Al amanecer los clientes van a poder entrar.");
             gameObject.SetActive(false);
