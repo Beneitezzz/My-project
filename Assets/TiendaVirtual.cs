@@ -19,18 +19,14 @@ public class TiendaVirtual : MonoBehaviour
 
         Debug.Log("Intentando comprar: " + datos.nombreMejora); // <--- DEBUG 1
 
-        if (economia.dineroActual >= datos.precio)
+        if (economia.Gastar(datos.precio))
         {
-            Debug.Log("Dinero suficiente. Restando: " + datos.precio); // <--- DEBUG 2
-            economia.dineroActual -= datos.precio;
-
             panelPC.SetActive(false);
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
 
             if (constructor != null)
             {
-                Debug.Log("Llamando al constructor..."); // <--- DEBUG 3
                 constructor.IniciarConstruccion(datos);
             }
         }

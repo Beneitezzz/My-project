@@ -26,4 +26,12 @@ public class ManejadorDinero : MonoBehaviour
         dineroActual += cantidad;
         Debug.Log($"¡Venta realizada! +${cantidad}. Total en caja: ${dineroActual}");
     }
+
+    public bool Gastar(float cantidad)
+    {
+        if (!MonederoLogica.PuedeGastar(dineroActual, cantidad)) return false;
+        dineroActual -= cantidad;
+        Debug.Log($"Gasto: -${cantidad}. Total en caja: ${dineroActual}");
+        return true;
+    }
 }
