@@ -302,7 +302,9 @@ public class VanoTapiado : MonoBehaviour
                 return;
         }
 
-        if (ManejadorDinero.Instancia.Gastar(precio))
+        // Guarda de null también acá: si el singleton falta y el precio quedó en 0,
+        // Evaluar devuelve Ok y sin esta guarda se caería con NullReferenceException.
+        if (ManejadorDinero.Instancia != null && ManejadorDinero.Instancia.Gastar(precio))
         {
             Debug.Log($"Local anexado por ${precio}. Al amanecer los clientes van a poder entrar.");
             gameObject.SetActive(false);
