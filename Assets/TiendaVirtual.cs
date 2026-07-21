@@ -19,7 +19,9 @@ public class TiendaVirtual : MonoBehaviour
 
         Debug.Log("Intentando comprar: " + datos.nombreMejora); // <--- DEBUG 1
 
-        if (economia.Gastar(datos.precio))
+        // Acá solo se CHEQUEA que alcance. El cobro real lo hace SistemaConstruccion al
+        // confirmar la colocación, así cancelar la construcción no te cuesta plata.
+        if (MonederoLogica.PuedeGastar(economia.dineroActual, datos.precio))
         {
             panelPC.SetActive(false);
             Cursor.lockState = CursorLockMode.Locked;
