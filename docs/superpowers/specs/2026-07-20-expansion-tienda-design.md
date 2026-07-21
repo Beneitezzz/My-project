@@ -65,24 +65,42 @@ Sin dependencias de Unity. Sigue el patrón de `GameClockLogic`, `SeleccionLogic
 
 No hace falta un caso "ya expandido": al despejarse, el `VanoTapiado` se desactiva y deja de ser alcanzable por el raycast.
 
-### 2. `ManejadorDinero.Gastar(float): bool` — método nuevo
+### 2. `MonederoLogica` (C# puro) — assembly `Sistemas`, testeable
 
-**Responsabilidad:** centralizar "chequear que alcance y descontar".
+**Responsabilidad:** la regla de si un gasto es válido para un saldo dado.
+
+```csharp
+public static class MonederoLogica
+{
+    public static bool PuedeGastar(float saldo, float cantidad)
+    {
+        if (cantidad < 0f) return false;
+        return saldo >= cantidad;
+    }
+}
+```
+
+**Por qué separada del MonoBehaviour — restricción real de assemblies:** `Tests.EditMode` es un `.asmdef` que referencia solo `GameClock` y `Sistemas`, y en Unity **un assembly con `.asmdef` no puede referenciar `Assembly-CSharp`** (la asamblea por defecto). Como `ManejadorDinero.cs` vive en la raíz de `Assets/`, está en `Assembly-CSharp` y **no es alcanzable desde los tests**. Poniendo la regla en `Sistemas` sí se testea, y el MonoBehaviour queda como cableado fino. Es el mismo patrón que ya usás con `GameClockLogic`/`GameClock` y `ReaccionPrecioLogica`/`GloboReaccion`.
+
+### 3. `ManejadorDinero.Gastar(float): bool` — método nuevo
+
+**Responsabilidad:** aplicar el gasto, delegando la regla en `MonederoLogica`.
 
 **Por qué se agrega:** hoy `ManejadorDinero` solo tiene `SumarVenta()`, y `TiendaVirtual` descuenta tocando el campo público directo (`economia.dineroActual -= datos.precio`). Si la expansión copia ese patrón, la misma regla queda en dos lugares — y en tres cuando aparezca el próximo gasto. Un solo método evita que alguien reste plata sin verificar o la deje negativa.
 
 ```csharp
 public bool Gastar(float cantidad)
 {
-    if (cantidad < 0f) return false;
-    if (dineroActual < cantidad) return false;
+    if (!MonederoLogica.PuedeGastar(dineroActual, cantidad)) return false;
     dineroActual -= cantidad;
     Debug.Log($"Gasto: -${cantidad}. Total en caja: ${dineroActual}");
     return true;
 }
 ```
 
-### 3. `TiendaVirtual` — usar `Gastar` (refactor acotado)
+(`Sistemas` tiene `autoReferenced: true`, así que `Assembly-CSharp` lo ve sin configurar nada.)
+
+### 4. `TiendaVirtual` — usar `Gastar` (refactor acotado)
 
 En `ComprarMejora`, reemplazar el chequeo y la resta manual (líneas 22–25) por el método nuevo:
 
@@ -103,7 +121,7 @@ else
 
 El chequeo de tienda abierta que ya tiene arriba **no se toca**. Comportamiento idéntico al actual; solo cambia de dónde sale la regla del cobro.
 
-### 4. `VanoTapiado` (MonoBehaviour nuevo) — assembly `Assembly-CSharp`
+### 5. `VanoTapiado` (MonoBehaviour nuevo) — assembly `Assembly-CSharp`
 
 **Responsabilidad:** el punto de interacción del vano. Va sobre el objeto que **bloquea** el paso (la puerta tapiada y cualquier escombro que la acompañe); al despejarse se desactiva a sí mismo, abriendo el paso.
 
@@ -137,7 +155,7 @@ public class VanoTapiado : MonoBehaviour
 }
 ```
 
-### 5. `MovimientoJugador` — rama de interacción
+### 6. `MovimientoJugador` — rama de interacción
 
 En el raycast (donde ya detecta caja / estantería / cartel / PC / cama), agregar la rama del vano, **mismo patrón que la `Cama`**:
 
@@ -199,11 +217,13 @@ Esta feature **modifica decisiones del spec del nivel** (`2026-07-19-diseno-nive
 | `Evaluar_TiendaAbierta_Rechaza` | `Evaluar(true, 9999, 100)` | `TiendaAbierta` |
 | `Evaluar_SinPlata_Rechaza` | `Evaluar(false, 50, 100)` | `PlataInsuficiente` |
 | `Evaluar_CerradaYConPlata_Permite` | `Evaluar(false, 100, 100)` | `Ok` (el borde exacto alcanza) |
-| `Gastar_ConPlata_DescuentaYDevuelveTrue` | dinero 500, `Gastar(200)` | `true`, dinero queda 300 |
-| `Gastar_SinPlata_NoDescuentaYDevuelveFalse` | dinero 100, `Gastar(200)` | `false`, dinero sigue 100 |
-| `Gastar_Negativo_Rechaza` | `Gastar(-50)` | `false`, dinero sin cambios |
+| `PuedeGastar_SaldoSuficiente_True` | `PuedeGastar(500, 200)` | `true` |
+| `PuedeGastar_SaldoExacto_True` | `PuedeGastar(200, 200)` | `true` (el borde exacto alcanza) |
+| `PuedeGastar_SaldoInsuficiente_False` | `PuedeGastar(100, 200)` | `false` |
+| `PuedeGastar_CantidadNegativa_False` | `PuedeGastar(500, -50)` | `false` |
 
 **No cubierto por unitario (se verifica en Play Mode):**
+- Que `ManejadorDinero.Gastar()` efectivamente descuente del saldo: es un MonoBehaviour en `Assembly-CSharp`, fuera del alcance de `Tests.EditMode` por la restricción de assemblies. La **regla** sí está testeada vía `MonederoLogica`.
 - La interacción real por raycast sobre el vano.
 - Que al despejar se abra el paso y el jugador pueda caminar al local vecino.
 - Que al amanecer el NavMesh conecte y los clientes lleguen a las estanterías del sector nuevo.
