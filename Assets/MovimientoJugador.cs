@@ -112,6 +112,14 @@ public class MovimientoJugador : MonoBehaviour
                 return;
             }
 
+            // 3.6 Vano tapiado (expansión de la tienda)
+            VanoTapiado vano = choque.collider.GetComponentInParent<VanoTapiado>();
+            if (vano != null)
+            {
+                vano.Interactuar();
+                return;
+            }
+
             // 4. COMPUTADORA (PC) <--- CORREGIDO
             if (choque.collider.CompareTag("PC"))
             {
