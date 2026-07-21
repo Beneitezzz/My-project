@@ -119,7 +119,9 @@ else
 }
 ```
 
-El chequeo de tienda abierta que ya tiene arriba **no se toca**. Comportamiento idéntico al actual; solo cambia de dónde sale la regla del cobro.
+El chequeo de tienda abierta que ya tiene arriba **no se toca**. Solo cambia de dónde sale la regla del cobro.
+
+*(Matiz: no es 100% idéntico en un borde. `MejoraData.precio` es un `public float` sin validar; con un precio **negativo** el código viejo (`dineroActual >= precio`) pasaba y **sumaba** plata al restar un negativo. El nuevo lo rechaza vía `PuedeGastar`. Es una mejora, no una regresión — anotado para que nadie lo trate como bug.)*
 
 ### 5. `VanoTapiado` (MonoBehaviour nuevo) — assembly `Assembly-CSharp`
 
@@ -136,13 +138,19 @@ public class VanoTapiado : MonoBehaviour
         bool abierta = ManejadorCartel.Instancia != null && ManejadorCartel.Instancia.tiendaAbierta;
         float dinero = ManejadorDinero.Instancia != null ? ManejadorDinero.Instancia.dineroActual : 0f;
 
-        switch (ExpansionLogica.Evaluar(abierta, dinero, precio))
+        ResultadoExpansion resultado = ExpansionLogica.Evaluar(abierta, dinero, precio);
+        switch (resultado)
         {
+            case ResultadoExpansion.Ok:
+                break;
             case ResultadoExpansion.TiendaAbierta:
                 Debug.Log("No podés expandirte con la tienda abierta. Cerrá primero.");
                 return;
             case ResultadoExpansion.PlataInsuficiente:
                 Debug.Log($"No te alcanza: necesitás ${precio} y tenés ${dinero}.");
+                return;
+            default:
+                Debug.LogWarning($"Expansión rechazada por un motivo no contemplado: {resultado}.");
                 return;
         }
 
@@ -152,6 +160,13 @@ public class VanoTapiado : MonoBehaviour
         {
             Debug.Log($"Local anexado por ${precio}. Al amanecer los clientes van a poder entrar.");
             gameObject.SetActive(false);
+        }
+        else
+        {
+            // Si llegamos acá, Evaluar dijo que se podía pero el cobro falló: o falta el
+            // ManejadorDinero, o el precio es inválido (negativo). Sin este aviso el vano
+            // quedaría mudo y parecería que la interacción no anda.
+            Debug.LogWarning($"No se pudo cobrar la expansión (precio ${precio}). ¿Falta el ManejadorDinero, o el precio es inválido?");
         }
     }
 }
@@ -205,7 +220,7 @@ Esta feature **modifica decisiones del spec del nivel** (`2026-07-19-diseno-nive
 - **Cantidad negativa:** `Gastar` la rechaza explícitamente.
 - **Ya expandido:** el `VanoTapiado` se desactivó, el raycast no lo alcanza. No hay doble cobro.
 - **Singletons null:** `ManejadorCartel.Instancia` y `ManejadorDinero.Instancia` se consultan con guarda; si faltan, se trata como tienda cerrada / plata 0 y no rompe.
-- **Clientes durante la noche:** no hay spawn con la tienda cerrada, así que nadie queda atrapado del otro lado al abrirse el vano.
+- **Clientes durante la noche:** nadie queda atrapado del otro lado al abrirse el vano. *(Ojo con el porqué: no es que no haya spawn — `GeneradorClientes` solo cancela el `InvokeRepeating` en `OnAnochecer`, así que si cerrás a mano a media tarde los clientes siguen apareciendo y se van a `PasearPorFuera`. Lo que protege es que el NavMesh no se re-hornea hasta el amanecer, así que el hueco recién abierto todavía no es transitable.)*
 - **NavMesh:** hasta el amanecer el sector nuevo puede no estar conectado. Es intencional: se construye de noche y recién al día siguiente entran clientes.
 
 ---

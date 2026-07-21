@@ -292,13 +292,19 @@ public class VanoTapiado : MonoBehaviour
         bool abierta = ManejadorCartel.Instancia != null && ManejadorCartel.Instancia.tiendaAbierta;
         float dinero = ManejadorDinero.Instancia != null ? ManejadorDinero.Instancia.dineroActual : 0f;
 
-        switch (ExpansionLogica.Evaluar(abierta, dinero, precio))
+        ResultadoExpansion resultado = ExpansionLogica.Evaluar(abierta, dinero, precio);
+        switch (resultado)
         {
+            case ResultadoExpansion.Ok:
+                break;
             case ResultadoExpansion.TiendaAbierta:
                 Debug.Log("No podés expandirte con la tienda abierta. Cerrá primero.");
                 return;
             case ResultadoExpansion.PlataInsuficiente:
                 Debug.Log($"No te alcanza: necesitás ${precio} y tenés ${dinero}.");
+                return;
+            default:
+                Debug.LogWarning($"Expansión rechazada por un motivo no contemplado: {resultado}.");
                 return;
         }
 
@@ -308,6 +314,13 @@ public class VanoTapiado : MonoBehaviour
         {
             Debug.Log($"Local anexado por ${precio}. Al amanecer los clientes van a poder entrar.");
             gameObject.SetActive(false);
+        }
+        else
+        {
+            // Si llegamos acá, Evaluar dijo que se podía pero el cobro falló: o falta el
+            // ManejadorDinero, o el precio es inválido (negativo). Sin este aviso el vano
+            // quedaría mudo y parecería que la interacción no anda.
+            Debug.LogWarning($"No se pudo cobrar la expansión (precio ${precio}). ¿Falta el ManejadorDinero, o el precio es inválido?");
         }
     }
 }
@@ -350,6 +363,8 @@ git commit -m "feat: VanoTapiado interactuable + rama en el raycast del jugador"
 - [ ] **Paso 2:** Agregarle a ese objeto el componente **`VanoTapiado`** y setear **`precio`** en el Inspector (arrancá con un valor bajo, tipo `500`, para poder probarlo rápido; después lo subís).
 - [ ] **Paso 3:** Repetir los pasos 1 y 2 en la medianera este (contra `Ruina_SE`), con un precio mayor.
 - [ ] **Paso 4:** Confirmar que el piso del local vecino está al **mismo nivel** que el de la tienda (Y=0), para que el NavMesh conecte al re-hornear.
+- [ ] **Paso 4b — BLOQUEANTE, arreglar antes de verificar (bug pre-existente):** `SistemaConstruccion.capaSuelo` está seteado a la capa **`Suelo`** (capa 3), pero **ningún objeto del proyecto está en esa capa** — todo está en `Default` (0) o `UI` (5). Como el fantasma de construcción se posiciona con `Physics.Raycast(..., capaSuelo)`, ese raycast nunca da hit y **no se puede colocar ninguna estantería, ni en la tienda ni en el local anexado**. Peor: `ComprarMejora` **ya cobró** antes de instanciar el fantasma y `CancelarConstruccion` no devuelve la plata. Arreglo: poner el `Piso` de la tienda **y** el del local anexado en la capa `Suelo`, o cambiar `capaSuelo` a `Default` en el Inspector. Sin esto, dos ítems del checklist son imposibles y el refactor de `TiendaVirtual` va a *parecer* roto.
+- [ ] **Paso 4c — Verificar que el vano realmente corta el NavMesh:** el `NavMeshSurface` usa **Collect Objects = All** y **Use Geometry = Render Meshes**, así que **el NavMesh ya cubre el piso del local vecino desde antes de pagar**. Lo único que impide que entren los clientes es que la malla de la puerta tapiada recorte el NavMesh en el hueco. Horneá y **mirá el gizmo azul sobre el vano antes de expandir**: si queda un corredor caminable (porque la pieza tiene luz al ras del piso o es más angosta que el vano), los clientes van a entrar al local **sin que lo hayas pagado**, rompiendo toda la premisa. Si pasa, ensanchá/bajá la pieza o agregale un collider que tape el hueco completo.
 - [ ] **Paso 5 — Verificación en Play Mode:**
   - Con la **tienda abierta**, mirar el vano e interactuar → no pasa nada, avisa por consola. **No descuenta plata.**
   - Cerrar la tienda. Con **plata insuficiente** → avisa y **no descuenta**.
