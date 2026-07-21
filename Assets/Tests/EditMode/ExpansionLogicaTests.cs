@@ -21,4 +21,12 @@ public class ExpansionLogicaTests
         // El borde exacto alcanza: si tenés justo el precio, se puede.
         Assert.AreEqual(ResultadoExpansion.Ok, ExpansionLogica.Evaluar(false, 100f, 100f));
     }
+
+    [Test]
+    public void Evaluar_TiendaAbiertaYSinPlata_PriorizaTiendaAbierta()
+    {
+        // Las dos condiciones en contra a la vez: el motivo reportado tiene que ser la tienda
+        // abierta. El orden de los chequeos es parte de la regla — define qué mensaje ve el jugador.
+        Assert.AreEqual(ResultadoExpansion.TiendaAbierta, ExpansionLogica.Evaluar(true, 50f, 100f));
+    }
 }
