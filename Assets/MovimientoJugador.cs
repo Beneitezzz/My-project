@@ -44,6 +44,22 @@ public class MovimientoJugador : MonoBehaviour
             ManejarRotacion();
             ManejarCaminata();
         }
+        else if (panelMenuPC != null && panelMenuPC.activeSelf)
+        {
+            // Salida del menú sin comprar. Sin esto, el único código que cerraba el panel era
+            // la compra exitosa: de día (o sin plata) quedabas encerrado y sin poder moverte.
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+                CerrarMenuPC();
+        }
+    }
+
+    // Público a propósito: además del Escape, un botón "Cerrar" de la UI puede llamarlo
+    // directamente desde el Inspector, sin código extra.
+    public void CerrarMenuPC()
+    {
+        if (panelMenuPC != null) panelMenuPC.SetActive(false);
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
     }
 
     void ManejarRotacion()
