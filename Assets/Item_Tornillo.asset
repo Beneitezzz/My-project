@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   nombreProducto: Item_Tornillo
   icono: {fileID: 0}
-  precio: 7
+  precioBase: 90
